@@ -1,12 +1,15 @@
 package io.github.jakobhellermann.paperlessuploadcompanion
 
+import android.app.Application
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.edit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 sealed interface CheckState {
@@ -19,14 +22,22 @@ sealed interface CheckState {
     data object Success : CheckState
 }
 
-class SetupViewModel : ViewModel() {
-    val addressState = TextFieldState(initialText = "10.5.30.85:8000")
-    val tokenState = TextFieldState(initialText = "6fdf92fabec47ad7b2e13b58b9dedd0372dd7ad2")
+class SetupViewModel(application: Application) : AndroidViewModel(application) {
+    private val repo = ConfigRepository(application)
+
+    val addressState = TextFieldState()
+    val tokenState = TextFieldState()
 
     var checkState by mutableStateOf<CheckState>(CheckState.Idle)
         private set
 
     init {
+        viewModelScope.launch {
+            repo.config.first()?.let { saved ->
+                addressState.edit { replace(0, length, saved.address) }
+                tokenState.edit { replace(0, length, saved.token) }
+            }
+        }
         viewModelScope.launch {
             snapshotFlow { addressState.text.toString() + tokenState.text.toString() }
                 .collect { if (checkState is CheckState.Failed) checkState = CheckState.Idle }
@@ -40,9 +51,14 @@ class SetupViewModel : ViewModel() {
     fun checkConfig() {
         checkState = CheckState.Checking
         viewModelScope.launch {
-            checkPaperlessConfig(addressState.text.toString(), tokenState.text.toString())
+            val address = addressState.text.toString()
+            val token = tokenState.text.toString()
+            checkPaperlessConfig(address, token)
                 .fold(
-                    onSuccess = { checkState = CheckState.Success },
+                    onSuccess = {
+                        repo.save(address, token)
+                        checkState = CheckState.Success
+                    },
                     onFailure = { e ->
                         checkState = CheckState.Failed(e.message ?: "Unknown error")
                     },

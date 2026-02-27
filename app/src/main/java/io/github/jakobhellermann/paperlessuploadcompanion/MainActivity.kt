@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +66,8 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import io.github.jakobhellermann.paperlessuploadcompanion.ui.theme.PaperlessUploadCompanionTheme
 
 private sealed interface Screen {
+    data object Loading : Screen
+
     data object Setup : Screen
 
     data object Home : Screen
@@ -78,7 +81,17 @@ class MainActivity : ComponentActivity() {
             PaperlessUploadCompanionTheme {
                 val vm: SetupViewModel = viewModel()
                 val homeVm: HomeViewModel = viewModel()
-                var screen by remember { mutableStateOf<Screen>(Screen.Setup) }
+                var screen by remember { mutableStateOf<Screen>(Screen.Loading) }
+
+                LaunchedEffect(Unit) {
+                    val saved = ConfigRepository(applicationContext).config.first()
+                    if (saved != null) {
+                        homeVm.setConnectionConfig(saved.address, saved.token)
+                        screen = Screen.Home
+                    } else {
+                        screen = Screen.Setup
+                    }
+                }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     contentWindowInsets = WindowInsets.safeDrawing,
@@ -89,6 +102,13 @@ class MainActivity : ComponentActivity() {
                         label = "screen-transition",
                     ) { current ->
                         when (current) {
+                            Screen.Loading ->
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator()
+                                }
                             Screen.Setup ->
                                 SetupScreen(
                                     vm = vm,
