@@ -27,6 +27,8 @@ sealed interface UploadState {
 
     data object Uploading : UploadState
 
+    data object Success : UploadState
+
     data class Failed(val message: String) : UploadState
 }
 
@@ -74,6 +76,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         scannedPdfs.removeAt(index)
     }
 
+    fun resetUploadState() {
+        uploadState = UploadState.Idle
+    }
+
     fun upload() {
         uploadState = UploadState.Uploading
         viewModelScope.launch {
@@ -107,7 +113,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             uploadState =
-                if (errors.isEmpty()) UploadState.Idle
+                if (errors.isEmpty()) UploadState.Success
                 else UploadState.Failed(errors.joinToString("\n"))
         }
     }

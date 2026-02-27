@@ -2,6 +2,7 @@ package io.github.jakobhellermann.paperlessuploadcompanion
 
 import android.app.Activity
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -217,6 +218,20 @@ private fun SetupScreen(onSetupComplete: () -> Unit, vm: SetupViewModel) {
 private fun HomeScreen(onNavigateToSetup: () -> Unit, vm: HomeViewModel) {
     val activity = LocalActivity.current ?: return
 
+    LaunchedEffect(vm.uploadState) {
+        when (val state = vm.uploadState) {
+            is UploadState.Success -> {
+                Toast.makeText(activity, "Uploaded successfully!", Toast.LENGTH_SHORT).show()
+                vm.resetUploadState()
+            }
+            is UploadState.Failed -> {
+                Toast.makeText(activity, state.message, Toast.LENGTH_LONG).show()
+                vm.resetUploadState()
+            }
+            else -> Unit
+        }
+    }
+
     val scannerLauncher =
         rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
@@ -259,15 +274,6 @@ private fun HomeScreen(onNavigateToSetup: () -> Unit, vm: HomeViewModel) {
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
-            (vm.uploadState as? UploadState.Failed)?.let { failed ->
-                Text(
-                    failed.message,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-            }
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
