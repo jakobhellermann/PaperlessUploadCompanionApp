@@ -33,6 +33,10 @@ class SetupViewModel : ViewModel() {
         }
     }
 
+    fun resetToIdle() {
+        checkState = CheckState.Idle
+    }
+
     fun checkConfig() {
         checkState = CheckState.Checking
         viewModelScope.launch {

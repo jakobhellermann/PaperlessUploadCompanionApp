@@ -22,9 +22,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -56,6 +60,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             PaperlessUploadCompanionTheme {
+                val vm: SetupViewModel = viewModel()
                 var screen by remember { mutableStateOf<Screen>(Screen.Setup) }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -67,8 +72,15 @@ class MainActivity : ComponentActivity() {
                         label = "screen-transition",
                     ) { current ->
                         when (current) {
-                            Screen.Setup -> SetupScreen(onSetupComplete = { screen = Screen.Home })
-                            Screen.Home -> HomeScreen()
+                            Screen.Setup ->
+                                SetupScreen(vm = vm, onSetupComplete = { screen = Screen.Home })
+                            Screen.Home ->
+                                HomeScreen(
+                                    onNavigateToSetup = {
+                                        vm.resetToIdle()
+                                        screen = Screen.Setup
+                                    }
+                                )
                         }
                     }
                 }
@@ -78,7 +90,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SetupScreen(onSetupComplete: () -> Unit, vm: SetupViewModel = viewModel()) {
+private fun SetupScreen(onSetupComplete: () -> Unit, vm: SetupViewModel) {
     val state = vm.checkState
     var tokenVisible by remember { mutableStateOf(false) }
 
@@ -173,14 +185,24 @@ private fun SetupScreen(onSetupComplete: () -> Unit, vm: SetupViewModel = viewMo
 }
 
 @Composable
-private fun HomeScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Ready to upload!", style = MaterialTheme.typography.headlineMedium)
+private fun HomeScreen(onNavigateToSetup: () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Text(
+            "Ready to upload!",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.align(Alignment.Center),
+        )
+        IconButton(
+            onClick = onNavigateToSetup,
+            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+        ) {
+            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+        }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun SetupScreenPreview() {
-    PaperlessUploadCompanionTheme { SetupScreen(onSetupComplete = {}) }
+    PaperlessUploadCompanionTheme { SetupScreen(onSetupComplete = {}, vm = viewModel()) }
 }
