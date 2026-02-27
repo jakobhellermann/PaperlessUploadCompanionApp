@@ -32,6 +32,8 @@ sealed interface UploadState {
     data class Failed(val message: String) : UploadState
 }
 
+data class ScannedDocument(val pdf: GmsDocumentScanningResult.Pdf, val isUploaded: Boolean = false)
+
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val scanner =
         GmsDocumentScanning.getClient(
@@ -45,7 +47,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var address = ""
     private var token = ""
 
-    val scannedPdfs = mutableStateListOf<GmsDocumentScanningResult.Pdf>()
+    val scannedDocs = mutableStateListOf<ScannedDocument>()
 
     var scanError by mutableStateOf<String?>(null)
         private set
@@ -69,11 +71,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onScanResult(pdf: GmsDocumentScanningResult.Pdf) {
-        scannedPdfs.add(pdf)
+        scannedDocs.add(ScannedDocument(pdf))
     }
 
-    fun removePdf(index: Int) {
-        scannedPdfs.removeAt(index)
+    fun removeDoc(index: Int) {
+        scannedDocs.removeAt(index)
     }
 
     fun resetUploadState() {
@@ -87,11 +89,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val contentResolver = getApplication<Application>().contentResolver
             val errors = mutableListOf<String>()
 
-            for (pdf in scannedPdfs.toList()) {
+            for ((index, doc) in scannedDocs.withIndex().filter { !it.value.isUploaded }) {
                 try {
                     val bytes =
                         withContext(Dispatchers.IO) {
-                            contentResolver.openInputStream(pdf.uri)?.use { it.readBytes() }
+                            contentResolver.openInputStream(doc.pdf.uri)?.use { it.readBytes() }
                                 ?: error("Could not open PDF")
                         }
                     val part =
@@ -102,7 +104,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     val response = api.postDocument(token.asBearerToken(), part)
                     if (response.isSuccessful) {
-                        scannedPdfs.remove(pdf)
+                        scannedDocs[index] = doc.copy(isUploaded = true)
                     } else {
                         val body = withContext(Dispatchers.IO) { response.errorBody()?.string() }
                         errors.add("HTTP ${response.code()}: $body")

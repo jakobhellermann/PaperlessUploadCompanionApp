@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Settings
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -249,19 +251,19 @@ private fun HomeScreen(onNavigateToSetup: () -> Unit, vm: HomeViewModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(top = 56.dp, bottom = 8.dp),
             ) {
-                if (vm.scannedPdfs.isEmpty()) {
+                if (vm.scannedDocs.isEmpty()) {
                     item {
                         Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
-                                "No documents scanned yet",
+                                "Tap Scan to add a document",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 } else {
-                    itemsIndexed(vm.scannedPdfs) { index, pdf ->
-                        ScannedPdfItem(pdf, onRemove = { vm.removePdf(index) })
+                    itemsIndexed(vm.scannedDocs) { index, doc ->
+                        ScannedPdfItem(doc, onRemove = { vm.removeDoc(index) })
                     }
                 }
             }
@@ -289,7 +291,8 @@ private fun HomeScreen(onNavigateToSetup: () -> Unit, vm: HomeViewModel) {
                     onClick = { vm.upload() },
                     modifier = Modifier.weight(1f),
                     enabled =
-                        vm.scannedPdfs.isNotEmpty() && vm.uploadState !is UploadState.Uploading,
+                        vm.scannedDocs.any { !it.isUploaded } &&
+                            vm.uploadState !is UploadState.Uploading,
                 ) {
                     if (vm.uploadState is UploadState.Uploading) {
                         CircularProgressIndicator(
@@ -314,20 +317,22 @@ private fun HomeScreen(onNavigateToSetup: () -> Unit, vm: HomeViewModel) {
 }
 
 @Composable
-private fun ScannedPdfItem(pdf: GmsDocumentScanningResult.Pdf, onRemove: () -> Unit) {
+private fun ScannedPdfItem(doc: ScannedDocument, onRemove: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier =
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    .alpha(if (doc.isUploaded) 0.5f else 1f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
-                Icons.Filled.Description,
+                if (doc.isUploaded) Icons.Filled.CheckCircle else Icons.Filled.Description,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
             )
             Text(
-                "${pdf.pageCount} ${if (pdf.pageCount == 1) "page" else "pages"}",
+                "${doc.pdf.pageCount} ${if (doc.pdf.pageCount == 1) "page" else "pages"}",
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium,
             )
