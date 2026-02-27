@@ -1,9 +1,13 @@
 package io.github.jakobhellermann.paperlessuploadcompanion
 
+import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -47,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import io.github.jakobhellermann.paperlessuploadcompanion.ui.theme.PaperlessUploadCompanionTheme
 
 private sealed interface Screen {
@@ -191,13 +196,32 @@ private fun SetupScreen(onSetupComplete: () -> Unit, vm: SetupViewModel) {
 }
 
 @Composable
-private fun HomeScreen(onNavigateToSetup: () -> Unit) {
+private fun HomeScreen(onNavigateToSetup: () -> Unit, vm: HomeViewModel = viewModel()) {
+    val activity = LocalActivity.current ?: return
+
+    val scannerLauncher =
+        rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                val pdf = GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pdf
+                if (pdf != null) vm.onScanResult(pdf)
+            }
+        }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        Text(
-            "Ready to upload!",
-            style = MaterialTheme.typography.headlineMedium,
+        Column(
             modifier = Modifier.align(Alignment.Center),
-        )
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Button(onClick = { vm.startScan(activity, scannerLauncher) }) { Text("Scan Document") }
+            vm.scanError?.let { error ->
+                Text(
+                    error,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
         IconButton(
             onClick = onNavigateToSetup,
             modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
