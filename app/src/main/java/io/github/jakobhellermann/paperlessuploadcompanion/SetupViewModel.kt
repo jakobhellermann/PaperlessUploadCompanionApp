@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 sealed interface CheckState {
@@ -48,9 +47,15 @@ class SetupViewModel : ViewModel() {
     }
 }
 
-// TODO: replace with real Paperless-ngx API call
-@Suppress("UNUSED_PARAMETER")
 private suspend fun checkPaperlessConfig(address: String, token: String): Result<Unit> {
-    delay(1_000)
-    return Result.failure(Exception("Could not connect to $address"))
+    return try {
+        val response = PaperlessApi.create(address).getConfig(token.asBearerToken())
+        if (response.isSuccessful) {
+            Result.success(Unit)
+        } else {
+            Result.failure(Exception("HTTP ${response.code()}: ${response.message()}"))
+        }
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
 }
