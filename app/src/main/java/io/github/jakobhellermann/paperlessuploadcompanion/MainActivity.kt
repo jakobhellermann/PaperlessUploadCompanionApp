@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             PaperlessUploadCompanionTheme {
                 val vm: SetupViewModel = viewModel()
+                val homeVm: HomeViewModel = viewModel()
                 var screen by remember { mutableStateOf<Screen>(Screen.Setup) }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -86,13 +87,23 @@ class MainActivity : ComponentActivity() {
                     ) { current ->
                         when (current) {
                             Screen.Setup ->
-                                SetupScreen(vm = vm, onSetupComplete = { screen = Screen.Home })
+                                SetupScreen(
+                                    vm = vm,
+                                    onSetupComplete = {
+                                        homeVm.setConnectionConfig(
+                                            vm.addressState.text.toString(),
+                                            vm.tokenState.text.toString(),
+                                        )
+                                        screen = Screen.Home
+                                    },
+                                )
                             Screen.Home ->
                                 HomeScreen(
+                                    vm = homeVm,
                                     onNavigateToSetup = {
                                         vm.resetToIdle()
                                         screen = Screen.Setup
-                                    }
+                                    },
                                 )
                         }
                     }
@@ -203,7 +214,7 @@ private fun SetupScreen(onSetupComplete: () -> Unit, vm: SetupViewModel) {
 }
 
 @Composable
-private fun HomeScreen(onNavigateToSetup: () -> Unit, vm: HomeViewModel = viewModel()) {
+private fun HomeScreen(onNavigateToSetup: () -> Unit, vm: HomeViewModel) {
     val activity = LocalActivity.current ?: return
 
     val scannerLauncher =
@@ -245,7 +256,15 @@ private fun HomeScreen(onNavigateToSetup: () -> Unit, vm: HomeViewModel = viewMo
                     error,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+            (vm.uploadState as? UploadState.Failed)?.let { failed ->
+                Text(
+                    failed.message,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
 
@@ -256,15 +275,25 @@ private fun HomeScreen(onNavigateToSetup: () -> Unit, vm: HomeViewModel = viewMo
                 OutlinedButton(
                     onClick = { vm.startScan(activity, scannerLauncher) },
                     modifier = Modifier.weight(1f),
+                    enabled = vm.uploadState !is UploadState.Uploading,
                 ) {
                     Text("Scan")
                 }
                 Button(
                     onClick = { vm.upload() },
                     modifier = Modifier.weight(1f),
-                    enabled = vm.scannedPdfs.isNotEmpty(),
+                    enabled =
+                        vm.scannedPdfs.isNotEmpty() && vm.uploadState !is UploadState.Uploading,
                 ) {
-                    Text("Upload")
+                    if (vm.uploadState is UploadState.Uploading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        Text("Upload")
+                    }
                 }
             }
         }
