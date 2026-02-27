@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -23,6 +24,8 @@ class HomeViewModel : ViewModel() {
                 .build()
         )
 
+    val scannedPdfs = mutableStateListOf<GmsDocumentScanningResult.Pdf>()
+
     var scanError by mutableStateOf<String?>(null)
         private set
 
@@ -37,6 +40,14 @@ class HomeViewModel : ViewModel() {
     }
 
     fun onScanResult(pdf: GmsDocumentScanningResult.Pdf) {
-        // TODO: upload pdf.uri to Paperless
+        scannedPdfs.add(pdf)
+    }
+
+    fun removePdf(index: Int) {
+        scannedPdfs.removeAt(index)
+    }
+
+    fun upload() {
+        // TODO: upload scannedPdfs to Paperless
     }
 }
